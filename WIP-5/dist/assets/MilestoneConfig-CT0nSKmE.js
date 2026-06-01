@@ -1,0 +1,1 @@
+var e=[{id:1,name:`Booking Token`,pct:20,gst:18},{id:2,name:`Design Sign-off`,pct:25,gst:18},{id:3,name:`Material Procurement`,pct:25,gst:18},{id:4,name:`Work in Progress`,pct:25,gst:18},{id:5,name:`Handover`,pct:5,gst:18}];export{e as t};

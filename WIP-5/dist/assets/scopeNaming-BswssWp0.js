@@ -1,0 +1,1 @@
+var e=e=>{if(!Array.isArray(e))return[];let t={};return e.map(e=>{let n=e.area||`Unassigned`;t[n]=(t[n]||0)+1;let r=t[n]===1?n:`${n} ${t[n]}`;return{...e,_displayCategory:r}})};export{e as t};

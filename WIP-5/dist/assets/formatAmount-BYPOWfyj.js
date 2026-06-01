@@ -1,0 +1,1 @@
+import{t as e}from"./createLucideIcon-BiyFcJqD.js";var t=e(`search`,[[`path`,{d:`m21 21-4.34-4.34`,key:`14j7rj`}],[`circle`,{cx:`11`,cy:`11`,r:`8`,key:`4ej97u`}]]),n=e=>!e||e<=0?`—`:e>=1e7?`₹${(e/1e7).toFixed(2)} Cr`:e>=1e5?`₹${(e/1e5).toFixed(1)}L`:`₹${e.toLocaleString(`en-IN`)}`;export{t as n,n as t};
