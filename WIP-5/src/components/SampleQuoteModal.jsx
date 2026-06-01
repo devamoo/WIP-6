@@ -8,12 +8,18 @@ import {
   ListPlus,
   ChevronDown,
   ChevronRight,
+  Scale,
+  Truck,
+  CreditCard,
+  Wrench,
+  FileText,
 } from "lucide-react";
 import Modal from "./Modal";
 import InputField from "./InputField";
 import {
   getDefaultTermStrings,
   getNonDefaultTermStrings,
+  getGlobalTerms,
 } from "../data/termsStorage";
 import QuotePreview from "./QuotePreview";
 import {
@@ -39,14 +45,24 @@ const SectionHeader = ({ children }) => (
 );
 
 // ── Custom Checkbox ─────────────────────────────────────────────────────────
-const SQCheckbox = ({ checked, onChange, accent = "green", size = "normal" }) => {
+const SQCheckbox = ({
+  checked,
+  onChange,
+  accent = "green",
+  size = "normal",
+}) => {
   const isGreen = accent === "green";
   const sizeClasses = size === "small" ? "h-3.5 w-3.5" : "h-4 w-4";
   const checkSize = size === "small" ? 9 : 11;
   const strokeW = size === "small" ? 3.5 : 3;
   return (
     <div className="relative inline-flex items-center">
-      <input type="checkbox" className="sr-only" checked={checked} onChange={onChange} />
+      <input
+        type="checkbox"
+        className="sr-only"
+        checked={checked}
+        onChange={onChange}
+      />
       <div
         className={`shrink-0 rounded flex items-center justify-center border transition-all duration-200 cursor-pointer ${sizeClasses} ${
           checked
@@ -65,165 +81,190 @@ const SQCheckbox = ({ checked, onChange, accent = "green", size = "normal" }) =>
 // ── Helpers ──────────────────────────────────────────────────────────────────
 // assignCategoryNames is now imported from ../utils/scopeNaming
 
-// ── Add Conditions Modal (independent from QuoteModal's version) ────────────
-const SQAddConditionsModal = ({
+// ── Category Terms Modal ────────────────────────────────────────────────────
+// Displays inclusions and exclusions specifically for the selected category.
+const SQCategoryTermsModal = ({
+  category,
   currentInclusions,
   currentExclusions,
   onApply,
   onClose,
 }) => {
-  const navigate = useNavigate();
-  const nonDefaults = getNonDefaultTermStrings();
-  const availableInclusions = (nonDefaults.inclusions || []).filter(
-    (t) => !currentInclusions.includes(t),
-  );
-  const availableExclusions = (nonDefaults.exclusions || []).filter(
-    (t) => !currentExclusions.includes(t),
-  );
-  const [pickedInclusions, setPickedInclusions] = useState([]);
-  const [pickedExclusions, setPickedExclusions] = useState([]);
+  const globalTerms = getGlobalTerms(category);
 
-  const togglePick = (list, setList, item) => {
-    setList((prev) =>
-      prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item],
+  // We initialize selected inclusions/exclusions specifically for this category modal
+  const [selectedInclusions, setSelectedInclusions] = useState(() =>
+    globalTerms.inclusions
+      .map((t) => t.text)
+      .filter((text) => currentInclusions.includes(text)),
+  );
+  const [selectedExclusions, setSelectedExclusions] = useState(() =>
+    globalTerms.exclusions
+      .map((t) => t.text)
+      .filter((text) => currentExclusions.includes(text)),
+  );
+
+  const toggleInclusion = (text) => {
+    setSelectedInclusions((prev) =>
+      prev.includes(text) ? prev.filter((i) => i !== text) : [...prev, text],
     );
   };
 
-  const hasItems =
-    availableInclusions.length > 0 || availableExclusions.length > 0;
+  const toggleExclusion = (text) => {
+    setSelectedExclusions((prev) =>
+      prev.includes(text) ? prev.filter((e) => e !== text) : [...prev, text],
+    );
+  };
+
+  const categoryName =
+    category === "STATUATORY"
+      ? "Statutory"
+      : category.charAt(0) + category.slice(1).toLowerCase();
 
   return (
     <Modal
-      title="Add Conditions"
-      subtitle="Select additional terms to include in this sample quote."
+      title={`${categoryName} Terms & Conditions`}
+      subtitle={`Select inclusions and exclusions for the ${categoryName} category.`}
       onClose={onClose}
-      maxWidth="max-w-[560px]"
-      maxHeight="max-h-[100vh]"
+      maxWidth="max-w-[650px]"
+      maxHeight="max-h-[90vh]"
       footer={
         <div className="flex justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-lg border border-border text-sm font-medium text-text-muted hover:bg-bg-soft transition-all"
+            className="px-4 py-2 rounded-lg border border-bordergray text-text-muted text-sm hover:bg-bg-soft transition-all"
           >
             Cancel
           </button>
           <button
             type="button"
-            disabled={
-              pickedInclusions.length === 0 && pickedExclusions.length === 0
-            }
-            onClick={() => onApply(pickedInclusions, pickedExclusions)}
-            className="px-5 py-2 rounded-lg bg-select-blue text-white text-sm font-medium hover:bg-primary transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            onClick={() => onApply(selectedInclusions, selectedExclusions)}
+            className="px-5 py-2 rounded-lg bg-select-blue text-white text-sm font-medium hover:bg-primary transition-all"
           >
-            Apply ({pickedInclusions.length + pickedExclusions.length})
+            Apply ({selectedInclusions.length + selectedExclusions.length})
           </button>
         </div>
       }
     >
-      {!hasItems ? (
-        <div className="bg-bg-soft border border-dashed border-bordergray rounded-lg p-8 text-center my-4">
-          <p className="text-[12px] text-text-muted">
-            All available conditions are already added or no non-default items exist.
-            <br />
-            You can create and manage conditions in the{" "}
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                navigate("/master");
-              }}
-              className="text-select-blue hover:underline font-semibold cursor-pointer"
-            >
-              Master Module
-            </button>
-            .
-          </p>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <label className="text-[10px] font-bold uppercase tracking-widest text-emerald-700 mb-1 block">
-                Included Items
-              </label>
-              {availableInclusions.length === 0 ? (
-                <div className="bg-bg-soft border border-dashed border-bordergray rounded-lg p-4 text-center">
-                  <p className="text-[11px] text-text-muted">
-                    No additional inclusions available. Manage inclusions in the{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        navigate("/master");
-                      }}
-                      className="text-select-blue hover:underline font-semibold cursor-pointer"
-                    >
-                      Master Module
-                    </button>
-                    .
-                  </p>
-                </div>
-              ) : (
-                <div className="max-h-[200px] overflow-y-auto space-y-1.5 border border-bordergray rounded-lg p-2">
-                  {availableInclusions.map((item, idx) => (
-                    <label key={idx} className="flex items-start gap-2 cursor-pointer px-1 py-1 rounded hover:bg-bg-soft group">
-                      <SQCheckbox
-                        accent="green"
-                        checked={pickedInclusions.includes(item)}
-                        onChange={() => togglePick(pickedInclusions, setPickedInclusions, item)}
-                      />
-                      <span className="text-[11px] text-text-muted group-hover:text-textcolor transition-colors leading-tight pt-0.5">{item}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div>
-              <label className="text-[10px] font-bold uppercase tracking-widest text-red-600 mb-1 block">
-                Not Included Items
-              </label>
-              {availableExclusions.length === 0 ? (
-                <div className="bg-bg-soft border border-dashed border-bordergray rounded-lg p-4 text-center">
-                  <p className="text-[11px] text-text-muted">
-                    No additional exclusions available. Manage exclusions in the{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        navigate("/master");
-                      }}
-                      className="text-select-blue hover:underline font-semibold cursor-pointer"
-                    >
-                      Master Module
-                    </button>
-                    .
-                  </p>
-                </div>
-              ) : (
-                <div className="max-h-[200px] overflow-y-auto space-y-1.5 border border-bordergray rounded-lg p-2">
-                  {availableExclusions.map((item, idx) => (
-                    <label key={idx} className="flex items-start gap-2 cursor-pointer px-1 py-1 rounded hover:bg-bg-soft group">
-                      <SQCheckbox
-                        accent="red"
-                        checked={pickedExclusions.includes(item)}
-                        onChange={() => togglePick(pickedExclusions, setPickedExclusions, item)}
-                      />
-                      <span className="text-[11px] text-text-muted group-hover:text-textcolor transition-colors leading-tight pt-0.5">{item}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-2">
+        {/* Inclusions */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-[11px] font-bold text-emerald-700 uppercase tracking-widest">
+              Included
+            </h3>
+            {globalTerms.inclusions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const allSelected =
+                    globalTerms.inclusions.length === selectedInclusions.length;
+                  if (allSelected) {
+                    setSelectedInclusions([]);
+                  } else {
+                    setSelectedInclusions(
+                      globalTerms.inclusions.map((t) => t.text),
+                    );
+                  }
+                }}
+                className="text-[10px] text-select-blue font-semibold hover:underline cursor-pointer"
+              >
+                {globalTerms.inclusions.length === selectedInclusions.length
+                  ? "Deselect All"
+                  : "Select All"}
+              </button>
+            )}
           </div>
+          {globalTerms.inclusions.length === 0 ? (
+            <p className="text-[11px] text-text-subtle italic">
+              No inclusions configured for this category.
+            </p>
+          ) : (
+            <div className="max-h-[300px] overflow-y-auto space-y-2 border border-bordergray rounded-lg p-3 bg-bg-soft/20 scroll-hidden-bar">
+              {globalTerms.inclusions.map((item, idx) => (
+                <label
+                  key={idx}
+                  className="flex items-start gap-2.5 cursor-pointer group"
+                >
+                  <SQCheckbox
+                    accent="green"
+                    checked={selectedInclusions.includes(item.text)}
+                    onChange={() => toggleInclusion(item.text)}
+                  />
+                  <span className="text-[11.5px] text-text-muted group-hover:text-textcolor transition-colors leading-tight pt-0.5 ml-1">
+                    {item.text}
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+
+        {/* Exclusions */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-[11px] font-bold text-red-600 uppercase tracking-widest">
+              Not Included
+            </h3>
+            {globalTerms.exclusions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const allSelected =
+                    globalTerms.exclusions.length === selectedExclusions.length;
+                  if (allSelected) {
+                    setSelectedExclusions([]);
+                  } else {
+                    setSelectedExclusions(
+                      globalTerms.exclusions.map((t) => t.text),
+                    );
+                  }
+                }}
+                className="text-[10px] text-select-blue font-semibold hover:underline cursor-pointer"
+              >
+                {globalTerms.exclusions.length === selectedExclusions.length
+                  ? "Deselect All"
+                  : "Select All"}
+              </button>
+            )}
+          </div>
+          {globalTerms.exclusions.length === 0 ? (
+            <p className="text-[11px] text-text-subtle italic">
+              No exclusions configured for this category.
+            </p>
+          ) : (
+            <div className="max-h-[300px] overflow-y-auto space-y-2 border border-bordergray rounded-lg p-3 bg-bg-soft/20 scroll-hidden-bar">
+              {globalTerms.exclusions.map((item, idx) => (
+                <label
+                  key={idx}
+                  className="flex items-start gap-2.5 cursor-pointer group"
+                >
+                  <SQCheckbox
+                    accent="red"
+                    checked={selectedExclusions.includes(item.text)}
+                    onChange={() => toggleExclusion(item.text)}
+                  />
+                  <span className="text-[11.5px] text-text-muted group-hover:text-textcolor transition-colors leading-tight pt-0.5 ml-1">
+                    {item.text}
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </Modal>
   );
 };
 
 // ── Build initial data ──────────────────────────────────────────────────────
-const buildSampleQuoteData = ({ presetKey, recipient, defaultPropertyType, presetData }) => {
+const buildSampleQuoteData = ({
+  presetKey,
+  recipient,
+  defaultPropertyType,
+  presetData,
+}) => {
   const presetKeys = getPresetKeys();
   const defaultTerms = getDefaultTermStrings();
   const activePresetKey =
@@ -231,7 +272,8 @@ const buildSampleQuoteData = ({ presetKey, recipient, defaultPropertyType, prese
     (presetData?.presetKey && presetKeys.includes(presetData.presetKey)
       ? presetData.presetKey
       : presetKeys[0] || "2BHK");
-  const activePropertyType = presetData?.propertyType || defaultPropertyType || "";
+  const activePropertyType =
+    presetData?.propertyType || defaultPropertyType || "";
   const cfg = getConfigForType(activePresetKey, activePropertyType) || {};
   const quoteId = generateQuoteId();
   const createdAt = new Date().toISOString();
@@ -271,7 +313,9 @@ const SampleQuoteModal = ({
   presetData,
   onClose,
 }) => {
-  const [presetKey, setPresetKey] = useState(() => inferSQPresetKey(presetData));
+  const [presetKey, setPresetKey] = useState(() =>
+    inferSQPresetKey(presetData),
+  );
   const [formData, setFormData] = useState(() =>
     buildSampleQuoteData({
       presetKey: inferSQPresetKey(presetData),
@@ -285,17 +329,43 @@ const SampleQuoteModal = ({
   const [termOptions, setTermOptions] = useState(() => {
     const defaults = getDefaultTermStrings();
     return {
-      inclusions: Array.from(new Set([...(defaults.inclusions || []), ...(formData.inclusions || [])])),
-      exclusions: Array.from(new Set([...(defaults.exclusions || []), ...(formData.exclusions || [])])),
+      inclusions: Array.from(
+        new Set([
+          ...(defaults.inclusions || []),
+          ...(formData.inclusions || []),
+        ]),
+      ),
+      exclusions: Array.from(
+        new Set([
+          ...(defaults.exclusions || []),
+          ...(formData.exclusions || []),
+        ]),
+      ),
     };
   });
 
+  const CATEGORIES = useMemo(
+    () => [
+      { id: "STATUATORY", label: "Statutory", icon: Scale },
+      { id: "DELIVERY", label: "Delivery", icon: Truck },
+      { id: "PAYMENTS", label: "Payments", icon: CreditCard },
+      { id: "TECHNICAL", label: "Technical", icon: Wrench },
+      { id: "GENERAL", label: "General", icon: FileText },
+    ],
+    [],
+  );
+
+  const [selectedModalCategory, setSelectedModalCategory] =
+    useState("STATUATORY");
 
   // Library picker + Add Conditions modal state
   const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
   const [addConditionsOpen, setAddConditionsOpen] = useState(false);
 
-  const totals = useMemo(() => computeTotals(formData.scopeItems), [formData.scopeItems]);
+  const totals = useMemo(
+    () => computeTotals(formData.scopeItems),
+    [formData.scopeItems],
+  );
 
   const [openGroups, setOpenGroups] = useState({});
   const toggleGroup = (room) => {
@@ -492,17 +562,29 @@ const SampleQuoteModal = ({
             <SectionHeader>Client Details</SectionHeader>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg border border-bordergray bg-bg-soft px-3 py-2">
-                <p className="text-[9px] font-bold uppercase text-text-subtle tracking-wider mb-0.5">Name</p>
-                <p className="text-[12px] font-semibold text-textcolor">{formData.recipientName || "—"}</p>
+                <p className="text-[9px] font-bold uppercase text-text-subtle tracking-wider mb-0.5">
+                  Name
+                </p>
+                <p className="text-[12px] font-semibold text-textcolor">
+                  {formData.recipientName || "—"}
+                </p>
               </div>
               <div className="rounded-lg border border-bordergray bg-bg-soft px-3 py-2">
-                <p className="text-[9px] font-bold uppercase text-text-subtle tracking-wider mb-0.5">Phone</p>
-                <p className="text-[12px] font-semibold text-textcolor">{formData.recipientPhone || "—"}</p>
+                <p className="text-[9px] font-bold uppercase text-text-subtle tracking-wider mb-0.5">
+                  Phone
+                </p>
+                <p className="text-[12px] font-semibold text-textcolor">
+                  {formData.recipientPhone || "—"}
+                </p>
               </div>
             </div>
             <div className="mt-2 rounded-lg border border-bordergray bg-bg-soft px-3 py-2">
-              <p className="text-[9px] font-bold uppercase text-text-subtle tracking-wider mb-0.5">Email</p>
-              <p className="text-[12px] font-semibold text-textcolor">{formData.recipientEmail || "—"}</p>
+              <p className="text-[9px] font-bold uppercase text-text-subtle tracking-wider mb-0.5">
+                Email
+              </p>
+              <p className="text-[12px] font-semibold text-textcolor">
+                {formData.recipientEmail || "—"}
+              </p>
             </div>
           </div>
 
@@ -525,7 +607,10 @@ const SampleQuoteModal = ({
                 const roomColorObj = roomColor(group.room.split(" ")[0]);
                 const groupOpen = isGroupOpen(group.room);
                 return (
-                  <div key={group.room} className="border border-bordergray rounded-xl bg-white overflow-hidden shadow-sm">
+                  <div
+                    key={group.room}
+                    className="border border-bordergray rounded-xl bg-white overflow-hidden shadow-sm"
+                  >
                     {/* Accordion Header */}
                     <button
                       type="button"
@@ -534,11 +619,19 @@ const SampleQuoteModal = ({
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         {groupOpen ? (
-                          <ChevronDown size={13} className="text-text-muted shrink-0" />
+                          <ChevronDown
+                            size={13}
+                            className="text-text-muted shrink-0"
+                          />
                         ) : (
-                          <ChevronRight size={13} className="text-text-muted shrink-0" />
+                          <ChevronRight
+                            size={13}
+                            className="text-text-muted shrink-0"
+                          />
                         )}
-                        <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${roomColorObj.dot}`} />
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full shrink-0 ${roomColorObj.dot}`}
+                        />
                         <h4 className="text-[12px] font-bold text-textcolor uppercase tracking-wide truncate">
                           {group.room}
                         </h4>
@@ -653,18 +746,35 @@ const SampleQuoteModal = ({
           <div className="mb-5">
             <div className="flex justify-between items-center mb-3">
               <SectionHeader>Terms & Conditions</SectionHeader>
-              <button
-                type="button"
-                onClick={() => setAddConditionsOpen(true)}
-                className="flex items-center gap-1 text-[11px] font-semibold text-select-blue hover:text-primary -mt-3"
-              >
-                <ListPlus size={13} /> Add Conditions
-              </button>
             </div>
+
+            {/* Next line: single line with five buttons */}
+            <div className="flex flex-wrap items-center gap-2 mb-4 bg-bg-primary/20 p-2.5 rounded-xl border border-bordergray/60">
+              {CATEGORIES.map((cat) => {
+                const Icon = cat.icon;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedModalCategory(cat.id);
+                      setAddConditionsOpen(true);
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-bordergray text-[11px] font-semibold bg-white text-text-muted hover:border-slate-300 hover:text-textcolor transition-all shadow-sm cursor-pointer"
+                  >
+                    <Icon size={12} className="text-text-subtle" />
+                    <span>{cat.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-[11px] font-bold text-emerald-700 tracking-widest">Included</h3>
+                  <h3 className="text-[11px] font-bold text-emerald-700 tracking-widest">
+                    Included
+                  </h3>
                   {termOptions.inclusions.length > 0 && (
                     <label className="flex items-center gap-1.5 cursor-pointer group">
                       <SQCheckbox
@@ -672,18 +782,25 @@ const SampleQuoteModal = ({
                         accent="green"
                         checked={
                           termOptions.inclusions.length > 0 &&
-                          termOptions.inclusions.every((item) => formData.inclusions.includes(item))
+                          termOptions.inclusions.every((item) =>
+                            formData.inclusions.includes(item),
+                          )
                         }
                         onChange={() => {
-                          const allSelected = termOptions.inclusions.every((item) =>
-                            formData.inclusions.includes(item),
+                          const allSelected = termOptions.inclusions.every(
+                            (item) => formData.inclusions.includes(item),
                           );
                           if (allSelected) {
                             setFormData((p) => ({ ...p, inclusions: [] }));
                           } else {
                             setFormData((p) => ({
                               ...p,
-                              inclusions: [...new Set([...p.inclusions, ...termOptions.inclusions])],
+                              inclusions: [
+                                ...new Set([
+                                  ...p.inclusions,
+                                  ...termOptions.inclusions,
+                                ]),
+                              ],
                             }));
                           }
                         }}
@@ -696,19 +813,32 @@ const SampleQuoteModal = ({
                 </div>
                 <div className="max-h-[160px] overflow-y-auto scroll-hidden-bar space-y-2">
                   {termOptions.inclusions.map((item, idx) => (
-                    <label key={idx} className="flex items-start gap-2 cursor-pointer group font-semibold text-[10px]">
-                      <SQCheckbox accent="green" checked={formData.inclusions.includes(item)} onChange={() => toggleInclusion(item)} />
-                      <span className="text-[11px] text-text-muted group-hover:text-textcolor transition-colors leading-tight">{item}</span>
+                    <label
+                      key={idx}
+                      className="flex items-start gap-2 cursor-pointer group font-semibold text-[10px]"
+                    >
+                      <SQCheckbox
+                        accent="green"
+                        checked={formData.inclusions.includes(item)}
+                        onChange={() => toggleInclusion(item)}
+                      />
+                      <span className="text-[11px] text-text-muted group-hover:text-textcolor transition-colors leading-tight">
+                        {item}
+                      </span>
                     </label>
                   ))}
                   {termOptions.inclusions.length === 0 && (
-                    <p className="text-[10px] text-text-subtle italic">No inclusions defined.</p>
+                    <p className="text-[10px] text-text-subtle italic">
+                      No inclusions defined.
+                    </p>
                   )}
                 </div>
               </div>
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-[11px] font-bold text-red-500 tracking-widest">Not Included</h3>
+                  <h3 className="text-[11px] font-bold text-red-500 tracking-widest">
+                    Not Included
+                  </h3>
                   {termOptions.exclusions.length > 0 && (
                     <label className="flex items-center gap-1.5 cursor-pointer group">
                       <SQCheckbox
@@ -716,18 +846,25 @@ const SampleQuoteModal = ({
                         accent="red"
                         checked={
                           termOptions.exclusions.length > 0 &&
-                          termOptions.exclusions.every((item) => formData.exclusions.includes(item))
+                          termOptions.exclusions.every((item) =>
+                            formData.exclusions.includes(item),
+                          )
                         }
                         onChange={() => {
-                          const allSelected = termOptions.exclusions.every((item) =>
-                            formData.exclusions.includes(item),
+                          const allSelected = termOptions.exclusions.every(
+                            (item) => formData.exclusions.includes(item),
                           );
                           if (allSelected) {
                             setFormData((p) => ({ ...p, exclusions: [] }));
                           } else {
                             setFormData((p) => ({
                               ...p,
-                              exclusions: [...new Set([...p.exclusions, ...termOptions.exclusions])],
+                              exclusions: [
+                                ...new Set([
+                                  ...p.exclusions,
+                                  ...termOptions.exclusions,
+                                ]),
+                              ],
                             }));
                           }
                         }}
@@ -740,13 +877,24 @@ const SampleQuoteModal = ({
                 </div>
                 <div className="max-h-[160px] overflow-y-auto scroll-hidden-bar space-y-2">
                   {termOptions.exclusions.map((item, idx) => (
-                    <label key={idx} className="flex items-start gap-2 cursor-pointer group font-semibold text-[11px]">
-                      <SQCheckbox accent="red" checked={formData.exclusions.includes(item)} onChange={() => toggleExclusion(item)} />
-                      <span className="text-[11px] text-text-muted group-hover:text-textcolor transition-colors leading-tight">{item}</span>
+                    <label
+                      key={idx}
+                      className="flex items-start gap-2 cursor-pointer group font-semibold text-[11px]"
+                    >
+                      <SQCheckbox
+                        accent="red"
+                        checked={formData.exclusions.includes(item)}
+                        onChange={() => toggleExclusion(item)}
+                      />
+                      <span className="text-[11px] text-text-muted group-hover:text-textcolor transition-colors leading-tight">
+                        {item}
+                      </span>
                     </label>
                   ))}
                   {termOptions.exclusions.length === 0 && (
-                    <p className="text-[10px] text-text-subtle italic">No exclusions defined.</p>
+                    <p className="text-[10px] text-text-subtle italic">
+                      No exclusions defined.
+                    </p>
                   )}
                 </div>
               </div>
@@ -788,29 +936,48 @@ const SampleQuoteModal = ({
         />
       )}
 
-      {/* Add Conditions modal — non-default items from master */}
+      {/* Category Terms modal */}
       {addConditionsOpen && (
-        <SQAddConditionsModal
-          currentInclusions={termOptions.inclusions}
-          currentExclusions={termOptions.exclusions}
-          onApply={(newInclusions, newExclusions) => {
+        <SQCategoryTermsModal
+          category={selectedModalCategory}
+          currentInclusions={formData.inclusions}
+          currentExclusions={formData.exclusions}
+          onApply={(selectedInc, selectedExc) => {
+            const globalTerms = getGlobalTerms(selectedModalCategory);
+            const globalInclusionTexts = globalTerms.inclusions.map(
+              (t) => t.text,
+            );
+            const globalExclusionTexts = globalTerms.exclusions.map(
+              (t) => t.text,
+            );
+
             setTermOptions((prev) => ({
               inclusions: Array.from(
-                new Set([...newInclusions, ...prev.inclusions]),
+                new Set([...prev.inclusions, ...selectedInc]),
               ),
               exclusions: Array.from(
-                new Set([...newExclusions, ...prev.exclusions]),
+                new Set([...prev.exclusions, ...selectedExc]),
               ),
             }));
-            setFormData((prev) => ({
-              ...prev,
-              inclusions: Array.from(
-                new Set([...prev.inclusions, ...newInclusions]),
-              ),
-              exclusions: Array.from(
-                new Set([...prev.exclusions, ...newExclusions]),
-              ),
-            }));
+
+            setFormData((prev) => {
+              const cleanInclusions = prev.inclusions.filter(
+                (text) => !globalInclusionTexts.includes(text),
+              );
+              const cleanExclusions = prev.exclusions.filter(
+                (text) => !globalExclusionTexts.includes(text),
+              );
+
+              return {
+                ...prev,
+                inclusions: Array.from(
+                  new Set([...cleanInclusions, ...selectedInc]),
+                ),
+                exclusions: Array.from(
+                  new Set([...cleanExclusions, ...selectedExc]),
+                ),
+              };
+            });
             setAddConditionsOpen(false);
           }}
           onClose={() => setAddConditionsOpen(false)}
